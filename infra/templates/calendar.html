@@ -31,8 +31,18 @@
                                 <label for="export-start">Start date (optional - defaults to next Monday)</label>
                                 <input id="export-start" name="start" type="date" aria-describedby="export-default">
                                 <small id="export-default">Defaults to next Monday.</small>
-                                <button type="submit" name="days" value="7">1 week</button>
-                                <button type="submit" name="days" value="14">2 weeks</button>
+                                <label for="export-period">Duration</label>
+                                <select id="export-period" name="period">
+                                    <option value="2weeks">2 weeks</option>
+                                    <option value="1month">1 month</option>
+                                    <option value="3months">3 months</option>
+                                    <option value="custom">Choose end date</option>
+                                </select>
+                                <div id="export-end-field" hidden>
+                                    <label for="export-end">End date (included)</label>
+                                    <input id="export-end" name="end" type="date">
+                                </div>
+                                <button type="submit">Download Excel</button>
                             </form>
                         {% endif %}
                         {% if user.is_superuser %}
@@ -46,6 +56,18 @@
 
     <script>
         document.addEventListener('DOMContentLoaded', function () {
+            const exportPeriod = document.getElementById('export-period');
+            if (exportPeriod) {
+                const endField = document.getElementById('export-end-field');
+                const endInput = document.getElementById('export-end');
+                const updateExportRange = function () {
+                    const custom = exportPeriod.value === 'custom';
+                    endField.hidden = !custom;
+                    endInput.required = custom;
+                };
+                exportPeriod.addEventListener('change', updateExportRange);
+                updateExportRange();
+            }
             const calendarEl = document.getElementById('calendar');
             const calendar = new FullCalendar.Calendar(calendarEl, {
                 initialView: 'timeGridWeek',
@@ -88,6 +110,24 @@
                         }
                     }
                 ],
+                eventDidMount: function (info) {
+                    const props = info.event.extendedProps;
+                    if (props.room_count) {
+                        const width = 100 / props.room_count;
+                        info.el.style.left = (props.room_lane * width) + '%';
+                        info.el.style.right = 'auto';
+                        info.el.style.width = width + '%';
+                        info.el.style.backgroundColor = props.room_lane % 2 ? '#cce5f4' : '#e5f1cf';
+                        const times = [info.event.start, info.event.end].map(date =>
+                            date.toLocaleTimeString('en-GB', {
+                                timeZone: 'Europe/Copenhagen', hour: '2-digit', minute: '2-digit'
+                            })
+                        );
+                        info.el.title = props.room_name + ': ' + times.join('–') + ' available';
+                    } else {
+                        info.el.title = info.event.title;
+                    }
+                },
                 eventClassNames: function (info) {
                     if (info.event.extendedProps.appointment_id) {
                         return ['appointment-event'];

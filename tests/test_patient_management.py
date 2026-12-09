@@ -201,7 +201,7 @@ def test_full_export_requires_superuser(scheduler_client):
     assert scheduler_client.get(reverse("export_scheduling_data")).status_code == 403
 
 
-@pytest.mark.parametrize("query", [{"days": "30"}, {"start": "invalid"}, {"start": "9999-12-31"}])
+@pytest.mark.parametrize("query", [{"days": "0"}, {"start": "invalid"}, {"start": "9999-12-31"}])
 def test_schedule_export_rejects_invalid_options(scheduler_client, query):
     assert scheduler_client.get(reverse("export_schedule"), query).status_code == 400
 

@@ -109,3 +109,24 @@ background: #555;
     white-space: normal;
     overflow-wrap: anywhere;
 }
+
+/* ROOM AVAILABILITY: Opaque lanes prevent stacked backgrounds changing brightness. */
+.fc .fc-bg-event.room-availability {
+    opacity: 1;
+    box-sizing: border-box;
+    border-inline: 1px solid #879b9d;
+    overflow: hidden;
+    color: #233437;
+}
+
+.fc .room-availability .fc-event-title {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    font-size: 0.75rem;
+    font-style: normal;
+    margin: 2px;
+}
+
+.calendar-export-options :is(select, #export-end-field) {
+    grid-column: 1 / -1;
+}

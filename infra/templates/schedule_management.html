@@ -1,5 +1,6 @@
-{% load static %}
+{% extends "base.html" %}
 
+{% block content %}
 <!DOCTYPE html>
 <html>
 
@@ -7,12 +8,12 @@
     <meta charset="utf-8">
 
     <title>Schedule Management</title>
-    <link rel="stylesheet" href="{% static 'infra/schedule.css' %}">
 </head>
 
 <body>
 
     <h1>Schedule Management</h1>
+    <p><a class="button" href="{% url 'add_room' %}">Add room</a></p>
     <section>
         <h2>Weekly Schedule</h2>
 
@@ -228,3 +229,4 @@
 </body>
 
 </html>
+{% endblock %}

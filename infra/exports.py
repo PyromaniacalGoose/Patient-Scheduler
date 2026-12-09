@@ -1,5 +1,6 @@
 """Excel downloads for the calendar and scheduling records."""
 
+from calendar import monthrange
 from collections import defaultdict
 from datetime import date, datetime, time, timedelta
 from hashlib import sha256
@@ -109,12 +110,26 @@ def export_schedule(request):
         else:
             today = timezone.localdate(timezone=COPENHAGEN_TZ)
             first_day = today + timedelta(days=7 - today.weekday())
-        days = int(request.GET.get("days", "7"))
-        if days not in (7, 14):
+        # EXPORT RANGE: Calendar months preserve the day where the month allows it.
+        period = request.GET.get("period", "")
+        if period in ("1month", "3months"):
+            months = 1 if period == "1month" else 3
+            month_index = first_day.year * 12 + first_day.month - 1 + months
+            year, month = divmod(month_index, 12)
+            month += 1
+            end_day = date(year, month, min(first_day.day, monthrange(year, month)[1]))
+        elif period == "custom":
+            end_day = date.fromisoformat(request.GET.get("end", "")) + timedelta(days=1)
+        elif period in ("", "2weeks"):
+            days = int(request.GET.get("days", "14")) if not period else 14
+            end_day = first_day + timedelta(days=days)
+        else:
             raise ValueError
-        end_day = first_day + timedelta(days=days)
+        days = (end_day - first_day).days
+        if days <= 0:
+            raise ValueError
     except (ValueError, OverflowError):
-        return HttpResponseBadRequest("Choose a valid start date and either 7 or 14 days.")
+        return HttpResponseBadRequest("Choose a valid start date, duration, and end date on or after the start.")
 
     first = datetime.combine(first_day, time.min, COPENHAGEN_TZ)
     end = datetime.combine(end_day, time.min, COPENHAGEN_TZ)

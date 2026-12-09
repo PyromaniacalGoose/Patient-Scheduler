@@ -11,6 +11,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST, require_http_methods
 from infra.models import Patient, SpaceSchedule as ORMSpaceSchedule
 from infra.validators.cpr import validate_cpr
+from infra.forms import TreatmentSpaceForm  # ADD ROOM
 from infra.django_Repositories import DjangoCourseRepository, DjangoPatientRepository, DjangoScheduleRepository, DjangoSlotRepository, DjangoAppointmentRepository, DjangoSpaceRepository
 from django.shortcuts import redirect, render
 from django.contrib.auth.decorators import login_required, permission_required
@@ -157,7 +158,7 @@ def calendar_events(request):
         course = courses_by_id.get(appt.course_id) if appt else None
         space = spaces_by_id.get(slot.space_id)
         patient = patients_by_id.get(course.patient_id) if course else None
-        title = f"{patient.first_name} {patient.last_name}: ({patient.patient_number}) in {space.name}: Treatment #{appt.treatment_number}" if appt and patient else f"{space.name}: Blocked"
+        title = f"{patient.first_name} {patient.last_name}: ({patient.patient_number}) in {space.name}: {appt.type.name} Treatment #{appt.treatment_number}" if appt and patient else f"{space.name}: Blocked"
         events.append({
             "id": slot.id,
             "start": slot.start_time.isoformat(),
@@ -166,6 +167,7 @@ def calendar_events(request):
             "color": patient_color(patient.patient_number) if patient else "#888888",
             "extendedProps": {
                 "appointment_id": appt.id if appt else None,
+                "treatment_type": appt.type.name if appt else None,
             },
         })
 
@@ -202,7 +204,8 @@ def calendar_availability(request):
         return JsonResponse({"error": str(exc)}, status=400)
     
 
-    space_ids = [s.id for s in space_repo.get_all()]
+    spaces = space_repo.get_all()
+    space_ids = [space.id for space in spaces]
     rules = []
     for sp_id in space_ids:
         rules.extend(schedule_repo.get_rules_for_space(sp_id))
@@ -214,13 +217,22 @@ def calendar_availability(request):
 
     free_intervals = compute_free_intervals(rules, overrides, closures, booked, start, end, space_ids)
 
-    # FullCalendar background events — one per free interval
+    # ROOM AVAILABILITY: Each room gets a consistent lane within the day.
+    spaces_by_id = {space.id: space for space in spaces}
+    room_lanes = {space_id: index for index, space_id in enumerate(space_ids)}
     events = [
         {
             "start": fi.start_time.isoformat(),
             "end": fi.end_time.isoformat(),
             "display": "background",
-            "color": "#ffffff", 
+            "title": spaces_by_id[fi.space_id].name,
+            "classNames": ["room-availability"],
+            "extendedProps": {
+                "space_id": fi.space_id,
+                "room_name": spaces_by_id[fi.space_id].name,
+                "room_lane": room_lanes[fi.space_id],
+                "room_count": len(space_ids),
+            },
         }
         for fi in free_intervals
     ]
@@ -428,6 +440,7 @@ def start_course(request):
             "patient_id": course.patient_id,
             "planned_treatments": course.planned_treatments,
             "treatment_type": int(treatment_type),
+            "min_interval_days": minimum,  # SPACING DISPLAY: advisory when editing dates.
             "original_windows": serialized_windows,
             "windows": serialized_windows.copy(),
             "flagged": flagged,
@@ -555,6 +568,18 @@ def build_review_appointments(pending):
             "flagged": pending["flagged"][i],
         })
 
+    # SPACING DISPLAY: Signed calendar-day gaps also expose reversed treatment dates.
+    for index, appointment in enumerate(appointments):
+        appointment["previous_gap"] = (
+            (appointment["start"].date() - appointments[index - 1]["start"].date()).days
+            if index else None
+        )
+        appointment["next_gap"] = (
+            (appointments[index + 1]["start"].date() - appointment["start"].date()).days
+            if index + 1 < len(appointments) else None
+        )
+        appointment["min_interval_days"] = pending.get("min_interval_days")
+
     return appointments
 
 @login_required
@@ -623,7 +648,7 @@ def appointment_alternatives(request, appointment_index=None, appointment_id=Non
         default_date_source = datetime.fromisoformat(proposed["start"]).date()
         treatment_type = TreatmentType(pending["treatment_type"])
 
-        select_target = f"#proposed-{context_id}"
+        select_target = "#proposed-appointments"
         select_swap = "outerHTML"
 
         alternatives_base_url = reverse(
@@ -719,23 +744,8 @@ def select_window(request, appointment_index):
     # Build the same view-model used by review_course
     appointments = build_review_appointments(pending)
 
-    appointment = appointments[appointment_index]
-
-    return render(
-        request,
-        "_proposed_row.html",
-        {
-            "context_id": appointment["index"],
-            "window": appointment["window"],
-            "start": appointment["start"],
-            "end": appointment["end"],
-            "space_name": appointment["space_name"],
-            "difference_days": appointment["difference_days"],
-            "difference_absolute": appointment["difference_absolute"],
-            "alternatives_base_url": reverse("appointment_alternatives", kwargs={"appointment_index": appointment_index}),
-            "select_url": reverse("select_window",kwargs={"appointment_index": appointment_index}),
-        },
-    )
+    # SPACING DISPLAY: Refresh all rows so both neighbours reflect the changed date.
+    return render(request, "_proposed_rows.html", {"appointments": appointments})
 
 @login_required
 @permission_required("infra.can_book_appointments", raise_exception=True)
@@ -795,6 +805,19 @@ def reschedule_appointment_page(request, appointment_id):
         "appointment_id": appointment_id,
         "alternatives_base_url": reverse("reschedule_alternatives", kwargs={"appointment_id": appointment_id}),
     })
+
+# ADD ROOM: The same permission as schedule management is required.
+@login_required
+@permission_required("infra.can_book_appointments", raise_exception=True)
+@require_http_methods(["GET", "POST"])
+def add_room(request):
+    form = TreatmentSpaceForm(request.POST if request.method == "POST" else None)
+    if request.method == "POST" and form.is_valid():
+        room = form.save()
+        return redirect(f"{reverse('schedule_management')}?space_id={room.pk}")
+    return render(request, "add_room.html", {"form": form},
+                  status=400 if request.method == "POST" else 200)
+
 
 @login_required
 @permission_required("infra.can_book_appointments", raise_exception=True)

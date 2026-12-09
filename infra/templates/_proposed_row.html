@@ -7,6 +7,19 @@
 
     Space: {{ space_name }}
 
+    {# SPACING DISPLAY: Inform staff without preventing a manual override. #}
+    <p>
+        {% if appointment.previous_gap != None %}
+            Gap from previous treatment: <strong>{{ appointment.previous_gap }} days</strong>.
+        {% endif %}
+        {% if appointment.next_gap != None %}
+            Gap to next treatment: <strong>{{ appointment.next_gap }} days</strong>.
+        {% endif %}
+        {% if appointment.min_interval_days != None %}
+            Normal minimum: {{ appointment.min_interval_days }} days.
+        {% endif %}
+    </p>
+
     {% if difference_days %}
         <br>
 

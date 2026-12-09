@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block content %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Add room</title>
+</head>
+<body>
+    <h1>Add room</h1>
+    <p>After adding the room, set its weekly opening hours on the scheduling page.</p>
+    <form method="post">
+        {% csrf_token %}
+        {{ form.as_p }}
+        <button type="submit">Add room</button>
+        <a href="{% url 'schedule_management' %}">Cancel</a>
+    </form>
+</body>
+</html>
+{% endblock %}
