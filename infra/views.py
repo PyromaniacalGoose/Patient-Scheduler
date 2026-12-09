@@ -192,6 +192,53 @@ def calendar_events(request):
 
     return JsonResponse(events, safe=False)
 
+def _room_availability_events(free_intervals, spaces):
+    # Combine rooms into full-width periods, splitting only when availability changes.
+    names = {space.id: space.name for space in spaces}
+    changes_by_day = defaultdict(lambda: defaultdict(lambda: {"starts": set(), "ends": set()}))
+    for interval in free_intervals:
+        changes = changes_by_day[interval.start_time.date()]
+        changes[interval.start_time]["starts"].add(interval.space_id)
+        changes[interval.end_time]["ends"].add(interval.space_id)
+
+    events = []
+    for day in sorted(changes_by_day):
+        changes = changes_by_day[day]
+        boundaries = sorted(changes)
+        available = set()
+        periods = []
+        for start, end in zip(boundaries, boundaries[1:]):
+            available.difference_update(changes[start]["ends"])
+            available.update(changes[start]["starts"])
+            if not available:
+                continue
+            room_ids = sorted(available)
+            if periods and periods[-1]["end"] == start and periods[-1]["room_ids"] == room_ids:
+                periods[-1]["end"] = end
+            else:
+                periods.append({"start": start, "end": end, "room_ids": room_ids})
+
+        differing_rooms = (
+            len({tuple(period["room_ids"]) for period in periods}) > 1
+            or any(len(period["room_ids"]) < len(names) for period in periods)
+        )
+        for period in periods:
+            room_names = [names[room_id] for room_id in period["room_ids"]]
+            events.append({
+                "start": period["start"].isoformat(),
+                "end": period["end"].isoformat(),
+                "display": "background",
+                "title": ", ".join(room_names) if differing_rooms else "",
+                "classNames": ["room-availability"] + (["room-availability-difference"] if differing_rooms else []),
+                "extendedProps": {
+                    "room_ids": period["room_ids"],
+                    "room_names": room_names,
+                    "availability": True,
+                },
+            })
+    return events
+
+
 @login_required
 def calendar_availability(request):
     space_repo = DjangoSpaceRepository()
@@ -217,25 +264,7 @@ def calendar_availability(request):
 
     free_intervals = compute_free_intervals(rules, overrides, closures, booked, start, end, space_ids)
 
-    # ROOM AVAILABILITY: Each room gets a consistent lane within the day.
-    spaces_by_id = {space.id: space for space in spaces}
-    room_lanes = {space_id: index for index, space_id in enumerate(space_ids)}
-    events = [
-        {
-            "start": fi.start_time.isoformat(),
-            "end": fi.end_time.isoformat(),
-            "display": "background",
-            "title": spaces_by_id[fi.space_id].name,
-            "classNames": ["room-availability"],
-            "extendedProps": {
-                "space_id": fi.space_id,
-                "room_name": spaces_by_id[fi.space_id].name,
-                "room_lane": room_lanes[fi.space_id],
-                "room_count": len(space_ids),
-            },
-        }
-        for fi in free_intervals
-    ]
+    events = _room_availability_events(free_intervals, spaces)
     return JsonResponse(events, safe=False)
 
 @login_required

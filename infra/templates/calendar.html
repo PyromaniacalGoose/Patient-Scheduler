@@ -112,18 +112,13 @@
                 ],
                 eventDidMount: function (info) {
                     const props = info.event.extendedProps;
-                    if (props.room_count) {
-                        const width = 100 / props.room_count;
-                        info.el.style.left = (props.room_lane * width) + '%';
-                        info.el.style.right = 'auto';
-                        info.el.style.width = width + '%';
-                        info.el.style.backgroundColor = props.room_lane % 2 ? '#cce5f4' : '#e5f1cf';
+                    if (props.availability) {
                         const times = [info.event.start, info.event.end].map(date =>
                             date.toLocaleTimeString('en-GB', {
                                 timeZone: 'Europe/Copenhagen', hour: '2-digit', minute: '2-digit'
                             })
                         );
-                        info.el.title = props.room_name + ': ' + times.join('–') + ' available';
+                        info.el.title = props.room_names.join(', ') + ': ' + times.join('–') + ' available';
                     } else {
                         info.el.title = info.event.title;
                     }

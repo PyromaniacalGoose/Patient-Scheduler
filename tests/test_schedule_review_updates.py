@@ -52,13 +52,14 @@ def test_availability_identifies_rooms_with_different_hours(viewer_client, room)
     response = viewer_client.get(reverse("calendar_availability"), {
         "start": "2026-10-26T00:00:00+01:00", "end": "2026-10-27T00:00:00+01:00",
     })
-    events = {item["extendedProps"]["space_id"]: item for item in response.json()}
-    assert len(events) == 2
-    assert datetime.fromisoformat(events[room.pk]["start"]).hour == 8
-    assert datetime.fromisoformat(events[other.pk]["start"]).hour == 10
-    assert events[room.pk]["extendedProps"]["room_lane"] != events[other.pk]["extendedProps"]["room_lane"]
-    assert all(event["extendedProps"]["room_count"] == 2 for event in events.values())
-    assert events[other.pk]["title"] == "Afternoon room"
+    events = response.json()
+    assert len(events) == 3
+    assert [datetime.fromisoformat(event["start"]).hour for event in events] == [8, 10, 16]
+    assert [event["extendedProps"]["room_ids"] for event in events] == [
+        [room.pk], sorted([room.pk, other.pk]), [room.pk],
+    ]
+    assert events[1]["title"] == "Test room, Afternoon room"
+
 
 
 @pytest.mark.parametrize("with_minimum", [True, False])

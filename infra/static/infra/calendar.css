@@ -110,11 +110,11 @@ background: #555;
     overflow-wrap: anywhere;
 }
 
-/* ROOM AVAILABILITY: Opaque lanes prevent stacked backgrounds changing brightness. */
+/* ROOM AVAILABILITY: A single opaque block for all available rooms. */
 .fc .fc-bg-event.room-availability {
     opacity: 1;
     box-sizing: border-box;
-    border-inline: 1px solid #879b9d;
+    background-color: #fff;
     overflow: hidden;
     color: #233437;
 }
@@ -129,4 +129,11 @@ background: #555;
 
 .calendar-export-options :is(select, #export-end-field) {
     grid-column: 1 / -1;
+}
+
+
+/* Only mark boundaries when different rooms are available during the day. */
+.fc .fc-bg-event.room-availability-difference {
+    border-top: 1px dashed #77888a;
+    background-color: #edf4f5;
 }
