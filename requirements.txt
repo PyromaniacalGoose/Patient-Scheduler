@@ -18,5 +18,8 @@ tzdata>=2025.2
 pytest>=8,<10
 pytest-django>=4.9,<5
 
+# Environment variable management 
+django-environ
+
 # PostgreSQL server and its btree_gist extension are installed separately.
 # Other Python dependencies are installed automatically by pip.
