@@ -79,7 +79,7 @@ DATABASES = {
         "ENGINE": "django.db.backends.postgresql",
         "NAME": "patient_scheduler",
         "USER": "scheduler_app",
-        "PASSWORD": "choose-a-real-password-here", #Change to env var later
+        "PASSWORD": "your-strong-password", #Change to env var later
         "HOST": "localhost",
         "PORT": "5432",
     }
@@ -110,13 +110,15 @@ LOGIN_URL = "login"
 # Internationalization
 # https://docs.djangoproject.com/en/6.0/topics/i18n/
 
-LANGUAGE_CODE = 'en-us'
+LANGUAGE_CODE = 'en-gb'
 
 TIME_ZONE = 'Europe/Copenhagen'
 
 USE_I18N = True
 
 USE_TZ = True
+
+DATE_FORMAT = 'd/m/Y'
 
 
 # Static files (CSS, JavaScript, Images)
